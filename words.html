@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QuickCopy - Saved Vocabulary</title>
+  <link rel="stylesheet" href="words.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>📚 QuickCopy - Saved Vocabulary</h1>
+      <div class="header-actions">
+        <button id="copyAllBtn" class="btn btn-primary">📋 Copy All</button>
+        <button id="addToSheetBtn" class="btn btn-success">📊 Add to Sheet</button>
+        <button id="deleteAllBtn" class="btn btn-danger">🗑️ Delete All</button>
+      </div>
+    </header>
+
+    <main>
+      <div id="wordList" class="word-list">
+        <!-- Words will be dynamically inserted here -->
+      </div>
+
+      <div id="emptyState" class="empty-state">
+        <div class="empty-icon">📖</div>
+        <h2>No vocabulary saved yet</h2>
+        <p>Select any word or phrase on a webpage, right-click, and choose <strong>"Save word/phrase"</strong> to get started.</p>
+      </div>
+    </main>
+
+    <!-- Settings Section -->
+    <section class="settings-section">
+      <button id="toggleSettingsBtn" class="settings-toggle">⚙️ Settings</button>
+      
+      <div id="settingsPanel" class="settings-panel" style="display: none;">
+        <h3>Google Sheets Integration</h3>
+        <p class="settings-description">
+          Enter your Google Apps Script webhook URL to automatically append words to your Google Sheet.
+          <a href="#" id="showInstructionsLink">How to set this up?</a>
+        </p>
+        
+        <div class="form-group">
+          <label for="webhookUrl">Webhook URL:</label>
+          <input 
+            type="url" 
+            id="webhookUrl" 
+            placeholder="https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec"
+            class="form-input"
+          />
+        </div>
+        
+        <div class="settings-actions">
+          <button id="saveWebhookBtn" class="btn btn-primary">💾 Save</button>
+          <button id="testWebhookBtn" class="btn btn-secondary">🧪 Test Connection</button>
+        </div>
+        
+        <div id="webhookStatus" class="webhook-status"></div>
+      </div>
+    </section>
+
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <!-- Instructions Modal -->
+  <div id="instructionsModal" class="modal">
+    <div class="modal-content">
+      <span class="modal-close">&times;</span>
+      <h2>📖 How to Set Up Google Sheets Integration</h2>
+      
+      <div class="instructions">
+        <h3>Step 1: Create or Open Your Google Sheet</h3>
+        <p>Go to <a href="https://sheets.google.com" target="_blank">Google Sheets</a> and create a new sheet or open an existing one.</p>
+        
+        <h3>Step 2: Open Apps Script Editor</h3>
+        <p>In your Google Sheet, click <strong>Extensions → Apps Script</strong></p>
+        
+        <h3>Step 3: Paste the Script</h3>
+        <p>Delete any existing code and paste the following script:</p>
+        <button id="copyScriptBtn" class="btn btn-small btn-copy">📋 Copy Script</button>
+        <pre id="scriptCode">function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  
+  // Test mode - just return success
+  if (data.test) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'success', message: 'Connection OK'
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+  
+  // Get existing words to check duplicates
+  var existing = {};
+  var rows = sheet.getDataRange().getValues();
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i][0]) existing[rows[i][0].toLowerCase()] = true;
+  }
+  
+  // Add new words (skip duplicates)
+  var added = 0;
+  data.words.forEach(function(wordObj) {
+    var text = wordObj.text || wordObj;
+    if (text && !existing[text.toLowerCase()]) {
+      var pronunciation = wordObj.pronunciation || '';
+      var pos = wordObj.pos || '';
+      var vietnamese = wordObj.vietnamese || '';
+      sheet.appendRow([text, pronunciation, pos, vietnamese]);
+      existing[text.toLowerCase()] = true;
+      added++;
+    }
+  });
+  
+  return ContentService.createTextOutput(JSON.stringify({
+    status: 'success', added: added
+  })).setMimeType(ContentService.MimeType.JSON);
+}</pre>
+        
+        <h3>Step 4: Deploy as Web App</h3>
+        <ol>
+          <li>Click <strong>Deploy → New deployment</strong></li>
+          <li>Click the gear icon ⚙️ and select <strong>"Web app"</strong></li>
+          <li>Set "Execute as" to <strong>Me</strong></li>
+          <li>Set "Who has access" to <strong>Anyone</strong></li>
+          <li>Click <strong>Deploy</strong></li>
+          <li>Authorize the app when prompted</li>
+          <li>Copy the <strong>Web app URL</strong></li>
+        </ol>
+        
+        <h3>Step 5: Paste URL Here</h3>
+        <p>Paste the webhook URL in the settings above and click Save!</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="api-service.js"></script>
+  <script src="words.js"></script>
+</body>
+</html>
